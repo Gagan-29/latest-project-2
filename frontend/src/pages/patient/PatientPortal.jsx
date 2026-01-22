@@ -1,0 +1,406 @@
+import { useEffect, useState } from "react";
+import { api } from "../../api/client";
+import { useAuth } from "../../auth/AuthContext";
+
+
+
+function Section({ title, children }) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-black/40 p-6 shadow-xl backdrop-blur-md">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-slate-100">{title}</h2>
+      </div>
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+export default function PatientPortal() {
+  const { auth } = useAuth();
+  const [symptoms, setSymptoms] = useState("");
+  const [doctors, setDoctors] = useState([]);
+  const [department, setDepartment] = useState("");
+  const [doctorId, setDoctorId] = useState("");
+  const [triage, setTriage] = useState(null);
+  const [slotStart, setSlotStart] = useState("");
+  const [slotEnd, setSlotEnd] = useState("");
+  const [appointments, setAppointments] = useState([]);
+  const [prescriptions, setPrescriptions] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [error, setError] = useState("");
+
+  const loadAll = async () => {
+    const [a, p, r] = await Promise.all([
+      api.get("/appointments"),
+      api.get("/patient/prescriptions"),
+      api.get("/patient/reports"),
+    ]);
+    setAppointments(a.data);
+    setPrescriptions(p.data);
+    setReports(r.data);
+  };
+
+  const loadDoctors = async () => {
+    const res = await api.get("/doctors");
+    setDoctors(res.data);
+    if (res.data.length && !department) {
+      setDepartment(res.data[0].department || "");
+    }
+  };
+
+  useEffect(() => {
+    if (!auth) return;
+    loadDoctors().catch(() => { });
+    loadAll().catch(() => { });
+  }, [auth]);
+
+  if (!auth) {
+    return (
+      <div className="min-h-screen bg-black p-6">
+        <a className="text-amber-400" href="/login">
+          Login
+        </a>
+      </div>
+    );
+  }
+  if (auth.role !== "patient") {
+    return (
+      <div className="min-h-screen bg-black p-6">
+        <p className="text-sm text-slate-300">
+          This page is for patients. Your role is <b>{auth.role}</b>.
+        </p>
+      </div>
+    );
+  }
+
+  const requestAppointment = async (e) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await api.post("/appointments", {
+        doctorId,
+        slot: { start: new Date(slotStart), end: new Date(slotEnd) },
+        symptoms,
+      });
+      setSymptoms("");
+      setTriage(null);
+      await loadAll();
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to request appointment");
+    }
+  };
+
+  const analyzeSymptoms = async () => {
+    setError("");
+    try {
+      const res = await api.post("/triage", { symptoms });
+      setTriage(res.data);
+      if (res.data?.suggestedDepartment) {
+        // only auto-select if that department exists in our doctor list
+        const hasDept = doctors.some((d) => (d.department || "General") === res.data.suggestedDepartment);
+        if (hasDept) setDepartment(res.data.suggestedDepartment);
+      }
+    } catch (err) {
+      setError(err?.response?.data?.message || "Triage failed");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-black bg-cover bg-center bg-fixed bg-blend-overlay"
+    >
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-12">
+        <div className="flex items-center justify-between rounded-3xl border border-white/10 bg-black/40 p-6 shadow-xl backdrop-blur-md">
+          <div>
+            <h1 className="text-2xl font-bold text-white">Patient Portal</h1>
+            <p className="text-sm font-medium text-slate-300">
+              Welcome, <span className="font-bold text-white">{auth.name || "Patient"}</span>
+            </p>
+            <p className="text-xs font-medium text-slate-500">
+              Profile ID: <span className="font-mono">{auth.profileId || "-"}</span>
+            </p>
+          </div>
+          <a
+            className="rounded-xl border border-amber-500/30 bg-white/5 px-4 py-2 text-sm font-bold text-amber-400 shadow-sm hover:bg-white/10 hover:shadow-md transition-all"
+            href="/"
+          >
+            ← Dashboard
+          </a>
+        </div>
+
+        <Section title="Symptom entry + appointment request">
+          <form onSubmit={requestAppointment} className="grid gap-4">
+            <div className="grid gap-2">
+              <label className="text-sm font-medium text-slate-300">Symptoms</label>
+              <textarea
+                className="min-h-24 rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
+                value={symptoms}
+                onChange={(e) => setSymptoms(e.target.value)}
+                placeholder="Describe symptoms (e.g., fever, cough...)"
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={analyzeSymptoms}
+                  className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-400 hover:bg-amber-500/20 transition-colors"
+                >
+                  Analyze symptoms
+                </button>
+                {triage ? (
+                  <div className="text-sm text-slate-300">
+                    Severity:{" "}
+                    <span className={triage.severity === "critical" ? "font-semibold text-red-400" : "font-semibold text-emerald-400"}>
+                      {triage.severity}
+                    </span>
+                    {" · "}Suggested: <span className="font-semibold">{triage.suggestedDepartment}</span>
+                  </div>
+                ) : (
+                  <div className="text-xs text-slate-500">
+                    Tip: click “Analyze symptoms” to get suggested department.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-2">
+                <label className="text-sm font-medium text-slate-300">Department</label>
+                <select
+                  className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
+                  value={department}
+                  onChange={(e) => {
+                    setDepartment(e.target.value);
+                    setDoctorId("");
+                  }}
+                >
+                  {[...new Set(doctors.map((d) => d.department || "General"))].map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept || "General"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid gap-2">
+                <label className="text-sm font-medium text-slate-300">Doctor</label>
+                <select
+                  className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
+                  value={doctorId}
+                  onChange={(e) => setDoctorId(e.target.value)}
+                >
+                  <option value="">Select doctor</option>
+                  {doctors
+                    .filter((d) => (department ? d.department === department : true))
+                    .map((d) => (
+                      <option key={d._id} value={d._id}>
+                        {d.name} — {d.department || "General"}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div className="grid gap-2">
+                <label className="text-sm font-medium text-slate-300">Start</label>
+                <input
+                  type="datetime-local"
+                  className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
+                  value={slotStart}
+                  onChange={(e) => setSlotStart(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <label className="text-sm font-medium text-slate-300">End</label>
+                <input
+                  type="datetime-local"
+                  className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
+                  value={slotEnd}
+                  onChange={(e) => setSlotEnd(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {error ? (
+              <div className="rounded-lg bg-red-900/20 px-3 py-2 text-sm text-red-400">
+                {error}
+              </div>
+            ) : null}
+
+            <button className="w-fit rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-black shadow-lg shadow-amber-500/30 hover:bg-amber-600 hover:scale-105 transition-all">
+              Request appointment
+            </button>
+          </form>
+        </Section>
+
+        <Section title="My appointments">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm text-slate-300">
+              <thead className="text-xs font-bold uppercase text-slate-500">
+                <tr>
+                  <th className="py-2">Status</th>
+                  <th className="py-2">Severity</th>
+                  <th className="py-2">Start</th>
+                  <th className="py-2">Doctor</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {appointments.map((a) => (
+                  <tr key={a._id}>
+                    <td className="py-2">{a.status}</td>
+                    <td className="py-2">{a.severity}</td>
+                    <td className="py-2">
+                      {a.slot?.start ? new Date(a.slot.start).toLocaleString() : "-"}
+                    </td>
+                    <td className="py-2">
+                      {a.doctorId?.name || "-"}{" "}
+                      <span className="text-xs text-slate-500">
+                        {a.doctorId?.department ? `(${a.doctorId.department})` : ""}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {!appointments.length ? (
+                  <tr>
+                    <td className="py-3 text-slate-500" colSpan={4}>
+                      No appointments yet
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        <Section title="My prescriptions">
+          <div className="space-y-3">
+            {prescriptions.map((p) => (
+              <div key={p._id} className="rounded-xl border border-white/10 bg-white/5 p-4 shadow-sm hover:shadow-md transition-all">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>
+                    Created: {p.createdAt ? new Date(p.createdAt).toLocaleString() : "-"}
+                  </span>
+                </div>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {(p.items || []).map((it) => {
+                    const timingLines = [];
+                    const t = it.timing || {};
+                    if (t.morning?.enabled) {
+                      timingLines.push(
+                        `Morning — ${t.morning.beforeFood ? "before food" : "after food"}`
+                      );
+                    }
+                    if (t.afternoon?.enabled) {
+                      timingLines.push(
+                        `Afternoon — ${t.afternoon.beforeFood ? "before food" : "after food"}`
+                      );
+                    }
+                    if (t.night?.enabled) {
+                      timingLines.push(
+                        `Night — ${t.night.beforeFood ? "before food" : "after food"}`
+                      );
+                    }
+                    return (
+                      <li key={it.name} className="rounded-lg bg-white/5 p-3">
+                        <div>
+                          <b>{it.name}</b> — {it.dosage || "dosage n/a"} —{" "}
+                          {it.durationDays ? `${it.durationDays} days` : "duration n/a"}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-400">
+                          {timingLines.length ? (
+                            <>
+                              <span className="font-semibold">When to take: </span>
+                              {timingLines.join(" · ")}
+                            </>
+                          ) : (
+                            <span className="italic">Timing not specified</span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            {!prescriptions.length ? (
+              <div className="text-sm text-slate-500">No prescriptions yet</div>
+            ) : null}
+          </div>
+        </Section>
+
+        <Section title="My lab reports">
+          <div className="space-y-3">
+            {reports.map((r) => (
+              <div key={r._id} className="rounded-xl border border-white/10 bg-white/5 p-4 shadow-sm hover:shadow-md transition-all">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-semibold text-slate-200">{r.mime || "report"}</div>
+                  <a className="text-sm text-amber-400" href={r.fileUrl} target="_blank">
+                    Open file
+                  </a>
+                </div>
+                <div className="mt-2 text-sm text-slate-300">
+                  <div className="text-xs uppercase text-slate-500">AI summary</div>
+                  <div className="mt-1">{r.aiSummaryPatient || "-"}</div>
+                </div>
+              </div>
+            ))}
+            {!reports.length ? (
+              <div className="text-sm text-slate-500">No lab reports yet</div>
+            ) : null}
+          </div>
+        </Section>
+        <Section title="Medical History">
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-3">
+              <h3 className="font-semibold text-slate-200">Past Consultations</h3>
+              {prescriptions.map((p) => (
+                <div key={p._id} className="rounded-xl border border-white/10 bg-white/5 p-4 shadow-sm">
+                  <div className="flex justify-between mb-2">
+                    <span className="font-semibold text-xs text-amber-400">{new Date(p.createdAt).toLocaleDateString()}</span>
+                    <span className="text-xs text-slate-500">Dr. {p.doctorId?.name}</span>
+                  </div>
+                  {p.consultationId && (
+                    <div className="mb-2 text-sm bg-white/5 p-2 rounded">
+                      <div><span className="font-semibold">Diagnosis:</span> {p.consultationId.diagnosis || "N/A"}</div>
+                      {p.consultationId.summary && <div className="text-slate-400 mt-1 italic">{p.consultationId.summary}</div>}
+                    </div>
+                  )}
+                  <div className="text-xs font-semibold mb-1 text-slate-300">Prescribed Medicines:</div>
+                  <ul className="text-xs space-y-1 ml-3 list-disc text-slate-400">
+                    {(p.items || []).map((it) => (
+                      <li key={it.name}>{it.name} ({it.dosage}) - {it.durationDays} days</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {!prescriptions.length && <p className="text-sm text-slate-500">No consultations found.</p>}
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="font-semibold text-slate-200">Lab Reports</h3>
+              {reports.map((r) => (
+                <div key={r._id} className="rounded-xl border border-white/10 bg-white/5 p-4 shadow-sm">
+                  <div className="flex justify-between mb-1">
+                    <span className="font-medium text-emerald-400">{new Date(r.createdAt).toLocaleDateString()}</span>
+                    <a
+                      className="text-xs text-amber-400 underline"
+                      href={r.fileUrl?.startsWith("http") ? r.fileUrl : `http://localhost:4000${r.fileUrl}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View PDF
+                    </a>
+                  </div>
+                  <div className="text-xs text-slate-500 mb-2">{r.labRequestId?.tests?.map(t => t.name).join(", ") || "Lab Report"}</div>
+                  {r.aiSummaryPatient && (
+                    <div className="bg-white/5 p-2 rounded border border-white/10 text-xs text-slate-300">
+                      <strong>AI Summary:</strong> {r.aiSummaryPatient}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {!reports.length && <p className="text-sm text-slate-500">No reports found.</p>}
+            </div>
+          </div>
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+

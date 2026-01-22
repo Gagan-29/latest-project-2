@@ -1,0 +1,35 @@
+
+[2026-01-20T18:18:25.306Z] Auto-book req for: Cardiology
+Found 1 doctors.
+Checking Day 0: Tuesday (Tue Jan 20 2026)
+  Doctor: Dr. Arun Mehta (Dept: Cardiology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: false
+      Slot: 3:00:00 pm - Future: false
+      Slot: 3:30:00 pm - Future: false
+      Slot: 4:00:00 pm - Future: false
+      Slot: 9:30:00 pm - Future: false
+      Slot: 10:00:00 pm - Future: false
+      Slot: 10:30:00 pm - Future: false
+      Slot: 11:00:00 pm - Future: false
+Checking Day 1: Wednesday (Wed Jan 21 2026)
+  Doctor: Dr. Arun Mehta (Dept: Cardiology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: true
+      AVAILABLE! Booking.
+
+[2026-01-20T18:30:07.753Z] Auto-book req for: Neurology
+Found 1 doctors.
+Checking Day 0: Wednesday (Wed Jan 21 2026)
+  Doctor: Dr. Sneha Rao (Dept: Neurology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: true
+      AVAILABLE! Booking.
+
+[2026-01-22T08:54:05.392Z] Auto-book req for: Cardiology
+Found 1 doctors.
+Checking Day 0: Thursday (Thu Jan 22 2026)
+  Doctor: Dr. Arun Mehta (Dept: Cardiology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: true
+      AVAILABLE! Booking.
