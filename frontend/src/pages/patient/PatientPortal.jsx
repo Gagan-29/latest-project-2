@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { api } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 
@@ -28,6 +28,57 @@ export default function PatientPortal() {
   const [prescriptions, setPrescriptions] = useState([]);
   const [reports, setReports] = useState([]);
   const [error, setError] = useState("");
+
+  // Chat State
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatHistory, setChatHistory] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const chatEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    if (isChatOpen) scrollToBottom();
+  }, [chatHistory, isChatOpen]);
+
+  const handleStartChat = () => {
+    if (!symptoms.trim()) return;
+    setIsChatOpen(true);
+    if (chatHistory.length === 0) {
+      // Setup initial context
+      const contextMsg = { role: "user", content: `I have these symptoms: ${symptoms}` };
+      const newHistory = [contextMsg];
+      setChatHistory(newHistory);
+      runChat(newHistory);
+    }
+  };
+
+  const runChat = async (history) => {
+    setChatLoading(true);
+    try {
+      const res = await api.post("/triage/chat", { messages: history });
+      setChatHistory((prev) => [...prev, { role: "assistant", content: res.data.response }]);
+    } catch (err) {
+      setChatHistory((prev) => [...prev, { role: "assistant", content: "Error: Could not connect to AI assistant." }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleSendChat = (e) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+
+    const newMsg = { role: "user", content: chatInput };
+    const newHistory = [...chatHistory, newMsg];
+
+    setChatHistory(newHistory);
+    setChatInput("");
+    runChat(newHistory);
+  };
 
   const loadAll = async () => {
     const [a, p, r] = await Promise.all([
@@ -152,6 +203,20 @@ export default function PatientPortal() {
                       {triage.severity}
                     </span>
                     {" · "}Suggested: <span className="font-semibold">{triage.suggestedDepartment}</span>
+                    {triage.reasoning && (
+                      <div className="mt-1 text-xs text-slate-400 italic">
+                        "{triage.reasoning}"
+                      </div>
+                    )}
+                    {triage.severity !== "critical" && (
+                      <button
+                        type="button"
+                        onClick={handleStartChat}
+                        className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 transition-colors flex items-center gap-2"
+                      >
+                        <span>💬</span> Chat with AI Doctor
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="text-xs text-slate-500">
@@ -401,6 +466,75 @@ export default function PatientPortal() {
           </div>
         </Section>
       </div>
+
+      {/* Chat Modal */}
+      {isChatOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="flex h-[600px] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 bg-slate-900/50 p-4">
+              <div className="flex items-center gap-3">
+                <div className="h-3 w-3 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_10px_#10b981]" />
+                <h3 className="font-bold text-slate-200">AI Medical Assistant</h3>
+              </div>
+              <button
+                onClick={() => setIsChatOpen(false)}
+                className="h-8 w-8 rounded-full bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition-colors flex items-center justify-center"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Messages */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-black/50 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+              {chatHistory.map((msg, i) => (
+                <div
+                  key={i}
+                  className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                >
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm shadow-md ${msg.role === "user"
+                      ? "bg-amber-500/10 text-amber-100 border border-amber-500/20 rounded-tr-sm"
+                      : "bg-slate-800/80 text-slate-200 border border-slate-700 rounded-tl-sm"
+                      }`}
+                  >
+                    {msg.content}
+                  </div>
+                </div>
+              ))}
+              {chatLoading && (
+                <div className="flex justify-start">
+                  <div className="rounded-2xl bg-slate-800/50 px-4 py-2 text-sm text-slate-400 animate-pulse border border-slate-700/50 rounded-tl-sm">
+                    AI is typing...
+                  </div>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Input */}
+            <form onSubmit={handleSendChat} className="border-t border-white/10 bg-slate-900/50 p-3">
+              <div className="flex gap-2">
+                <input
+                  className="flex-1 rounded-xl border border-slate-700 bg-black/50 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-all"
+                  placeholder="Ask a follow-up question..."
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  disabled={chatLoading}
+                />
+                <button
+                  type="button"
+                  onClick={handleSendChat}
+                  disabled={chatLoading}
+                  className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50 transition-all"
+                >
+                  Send
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

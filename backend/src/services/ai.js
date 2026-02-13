@@ -1,74 +1,80 @@
-// Placeholder AI service wrappers. Replace with real integrations.
-export const triageSymptoms = async (symptoms) => {
-  const text = (symptoms || "").toLowerCase();
+import { execFile, spawn } from 'child_process';
+import path from 'path';
 
-  // Simple rule-based triage with scoring.
-  // (Replace later with ML/LLM + clinical safety policies.)
-  const rules = [
-    { re: /\b(chest pain|heart pain|pressure in chest|tightness in chest)\b/i, score: 5, dept: "cardiology" },
-    { re: /\b(shortness of breath|breathless|difficulty breathing|cannot breathe)\b/i, score: 5, dept: "pulmonology" },
-    { re: /\b(fainting|unconscious|not responding)\b/i, score: 6, dept: "General" },
-    { re: /\b(seizure|convulsion)\b/i, score: 6, dept: "Neurology" },
-    { re: /\b(stroke|face droop|slurred speech|one[- ]sided weakness|sudden weakness)\b/i, score: 7, dept: "Neurology" },
-    { re: /\b(heavy bleeding|bleeding a lot|vomiting blood|blood in vomit|black stool)\b/i, score: 7, dept: "Gastroenterology" },
-    { re: /\b(severe|worst|intense|crushing)\b/i, score: 2 },
-    { re: /\b(high fever|fever)\b/i, score: 1, dept: "General" },
-    { re: /\b(cough|cold|sore throat)\b/i, score: 1, dept: "General" },
-    { re: /\b(abdominal pain|stomach pain|severe abdomen pain)\b/i, score: 3, dept: "General" },
-  ];
+// Use the absolute path to the python script
+const PYTHON_SCRIPT_PATH = "e:/project II/ai_module/symptom classifier/main.py";
+const CHATBOT_SCRIPT_PATH = "e:/project II/ai_module/medical_chatbot/chatbot.py";
 
-  let score = 0;
-  const deptScores = new Map(); // dept -> score
-
-  for (const r of rules) {
-    if (r.re.test(text)) {
-      score += r.score;
-      if (r.dept) {
-        // Normalize dept name to Title Case for consistency if needed, but here we just use what's in rules
-        // or Capitalized to match DB presumably? The DB seems to use "Cardiology" etc based on user prompt implication.
-        // Let's ensure consistent casing. The rules above used "cardiology" (lowercase).
-        // If the DB has "Cardiology", checking strictly might fail if case sensitive.
-        // The previous code had "cardiology". I will update my replacement to match the existing lowercase style 
-        // OR update all to Title Case if I suspect DB is TitleCase.
-        // User request said "cardeology,neurology etc".
-        // Let's stick to lowercase in the map, and maybe capitalize at the end?
-        // Looking at the previous code: `dept: "cardiology"`.
-        // I will stick to lowercase in the rules for matching the existing pattern, 
-        // but I notice `result.suggestedDepartment` is displayed as `capitalize` in CSS on frontend.
-        // However, for the DB query `Doctor.find({ department })`, case matters.
-        // Usually department names are Capitalized.
-        // Let's assume the current system works with "cardiology" (lowercase) or I should update ALL to Capitalized.
-        // The previous code had "cardiology", "pulmonology", "neurology".
-        // I will use Title Case for my new rules to be safer? No, consistency is better.
-        // I will use "neurology", "general".
-
-        deptScores.set(r.dept.toLowerCase(), (deptScores.get(r.dept.toLowerCase()) || 0) + r.score);
-      }
+export const getMedicalAdvice = async (messages) => {
+  return new Promise((resolve, reject) => {
+    if (!messages || !messages.length) {
+      return resolve("I am ready to help with your medical questions.");
     }
-  }
 
-  // escalate if explicit emergency words
-  if (/\b(emergency|ambulance|urgent|immediately)\b/i.test(text)) score += 3;
+    const pythonProcess = spawn('python', [CHATBOT_SCRIPT_PATH, 'api'], {
+      cwd: path.dirname(CHATBOT_SCRIPT_PATH)
+    });
 
-  const severity = score >= 6 ? "critical" : "non-critical";
+    let result = '';
+    let errorOutput = '';
 
-  // choose department with highest score
-  let suggestedDepartment = "general";
-  if (deptScores.size) {
-    suggestedDepartment = [...deptScores.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  }
+    pythonProcess.stdout.on('data', (data) => {
+      result += data.toString();
+    });
 
-  // Normalized to Title Case for display/DB if needed? 
-  // The frontend capitalizes it via CSS `capitalize`.
-  // The DB query `const doctors = await Doctor.find({ department });` likely expects exact match.
-  // If the doctors in DB are "Cardiology", then "cardiology" won't find them if case-sensitive.
-  // I should probably ensure the return value matches the DB.
-  // I will capitalize the first letter of the result just in case.
-  suggestedDepartment = suggestedDepartment.charAt(0).toUpperCase() + suggestedDepartment.slice(1);
+    pythonProcess.stderr.on('data', (data) => {
+      errorOutput += data.toString();
+    });
 
-  // Removed the force-override block here.
+    pythonProcess.on('close', (code) => {
+      if (code !== 0) {
+        console.error(`Chatbot error: ${errorOutput}`);
+        return reject(new Error("Failed to get response from AI assistant"));
+      }
+      resolve(result.trim());
+    });
 
-  return { severity, suggestedDepartment, score };
+    // Write input to stdin
+    pythonProcess.stdin.write(JSON.stringify(messages));
+    pythonProcess.stdin.end();
+  });
+};
+
+export const triageSymptoms = async (symptoms) => {
+  return new Promise((resolve, reject) => {
+    if (!symptoms) {
+      return resolve({ severity: "non-critical", suggestedDepartment: "General" });
+    }
+
+    // Execute the python script
+    execFile('python', [PYTHON_SCRIPT_PATH, symptoms], { cwd: path.dirname(PYTHON_SCRIPT_PATH) }, (error, stdout, stderr) => {
+      if (error) {
+        console.error(`exec error: ${error}`);
+        // Fallback to basic rule if python fails? For now just reject or return error.
+        // It's safer to degrade gracefully.
+        return resolve({ severity: "non-critical", suggestedDepartment: "General", error: "AI Service Unavailable" });
+      }
+
+      if (stderr) {
+        console.error(`stderr: ${stderr}`);
+      }
+
+      try {
+        // Parse the JSON output from the python script
+        const result = JSON.parse(stdout);
+
+        // Map the fields to what the frontend expects
+        resolve({
+          severity: (result.severity || "non-critical").toLowerCase(),
+          suggestedDepartment: result.department || "General",
+          reasoning: result.reasoning
+        });
+      } catch (parseError) {
+        console.error(`JSON Parse error: ${parseError}, Output: ${stdout}`);
+        resolve({ severity: "non-critical", suggestedDepartment: "General", error: "Invalid AI Response" });
+      }
+    });
+  });
 };
 
 export const summarizeReport = async () => {

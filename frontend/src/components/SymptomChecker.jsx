@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import MedicalChatbot from "./MedicalChatbot";
 
 export default function SymptomChecker() {
     const [symptoms, setSymptoms] = useState("");
     const [result, setResult] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [isChatOpen, setIsChatOpen] = useState(false);
 
     // Auto-booking states
     const [autoBooking, setAutoBooking] = useState(false);
@@ -25,7 +27,11 @@ export default function SymptomChecker() {
 
         try {
             const res = await api.post("/triage", { symptoms });
-            setResult(res.data);
+            if (res.data.severity === "INVALID") {
+                setError(res.data.reasoning || "Please enter valid medical symptoms.");
+            } else {
+                setResult(res.data);
+            }
         } catch (err) {
             setError("Failed to analyze symptoms. Please try again.");
         } finally {
@@ -55,6 +61,7 @@ export default function SymptomChecker() {
         setSymptoms("");
         setAppointment(null);
         setBookingError("");
+        setIsChatOpen(false);
     };
 
     return (
@@ -160,6 +167,12 @@ export default function SymptomChecker() {
                         </div>
                     ) : (
                         <div className="mt-auto flex flex-col gap-2">
+                            <button
+                                onClick={() => setIsChatOpen(true)}
+                                className="w-full rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-center text-sm font-bold text-emerald-400 hover:bg-emerald-500/20 transition-all flex items-center justify-center gap-2"
+                            >
+                                <span>💬</span> Chat with AI Doctor
+                            </button>
                             <Link
                                 to="/patient"
                                 className="w-full rounded-xl bg-amber-500 px-4 py-3 text-center text-sm font-bold text-black shadow-md hover:bg-amber-600 transition-all"
@@ -176,6 +189,7 @@ export default function SymptomChecker() {
                     )}
                 </div>
             )}
+            <MedicalChatbot isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} initialContext={symptoms} />
         </div>
     );
 }

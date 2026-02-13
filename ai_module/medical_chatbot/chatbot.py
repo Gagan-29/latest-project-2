@@ -48,21 +48,38 @@ def get_medical_response(messages):
     except Exception as e:
         return f"Error: {str(e)}"
 
-# --- TESTING ---
+# --- TESTING & API ---
 if __name__ == "__main__":
-    print("--- Medical Chatbot Test Interface ---")
-    print("Type 'exit' to quit.\n")
-
-    history = []
+    import sys
     
-    while True:
-        user_input = input("User: ")
-        if user_input.lower() in ["exit", "quit"]:
-            break
+    # CLI/API mode: receiving JSON history via stdin
+    if len(sys.argv) > 1 and sys.argv[1] == "api":
+        try:
+            input_data = sys.stdin.read()
+            messages = json.loads(input_data)
+            response = get_medical_response(messages)
+            # Print only the response content to stdout
+            print(response)
+        except Exception as e:
+            # Print errors to stderr so they don't corrupt the stdout
+            print(f"Error: {str(e)}", file=sys.stderr)
+            sys.exit(1)
+            
+    # Interactive Console Mode
+    else:
+        print("--- Medical Chatbot Test Interface ---")
+        print("Type 'exit' to quit.\n")
+
+        history = []
         
-        history.append({"role": "user", "content": user_input})
-        
-        response = get_medical_response(history)
-        print(f"AI: {response}\n")
-        
-        history.append({"role": "assistant", "content": response})
+        while True:
+            user_input = input("User: ")
+            if user_input.lower() in ["exit", "quit"]:
+                break
+            
+            history.append({"role": "user", "content": user_input})
+            
+            response = get_medical_response(history)
+            print(f"AI: {response}\n")
+            
+            history.append({"role": "assistant", "content": response})
