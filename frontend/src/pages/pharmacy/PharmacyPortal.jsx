@@ -39,6 +39,32 @@ export default function PharmacyPortal() {
     const [newMedStock, setNewMedStock] = useState("");
     const [newMedPrice, setNewMedPrice] = useState("");
 
+    // Patient Search State
+    const [patientQuery, setPatientQuery] = useState("");
+    const [patientSuggestions, setPatientSuggestions] = useState([]);
+    const [showPatientSuggestions, setShowPatientSuggestions] = useState(false);
+
+    // Auto-fetch patient suggestions
+    useEffect(() => {
+        const timer = setTimeout(async () => {
+            if (!patientQuery.trim()) {
+                setPatientSuggestions([]);
+                // Do not hide immediately if user just cleared, maybe? 
+                // actually if empty query, hide suggestions
+                setShowPatientSuggestions(false);
+                return;
+            }
+            try {
+                const res = await api.get(`/pharmacy/patients/search?q=${encodeURIComponent(patientQuery)}`);
+                setPatientSuggestions(res.data);
+                setShowPatientSuggestions(true);
+            } catch (err) {
+                console.error(err);
+            }
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [patientQuery]);
+
     // Auto-fetch inventory items when searching
     useEffect(() => {
         const timer = setTimeout(async () => {
@@ -57,9 +83,24 @@ export default function PharmacyPortal() {
         return () => clearTimeout(timer);
     }, [medicineSearch]);
 
-    const searchPatient = async (e) => {
-        e.preventDefault();
-        if (!patientId.trim()) return;
+    const formatTiming = (timing) => {
+        if (!timing) return "";
+        let parts = [];
+        if (timing.morning?.enabled) parts.push(`Morning (${timing.morning.beforeFood ? 'BF' : 'AF'})`);
+        if (timing.afternoon?.enabled) parts.push(`Afternoon (${timing.afternoon.beforeFood ? 'BF' : 'AF'})`);
+        if (timing.night?.enabled) parts.push(`Night (${timing.night.beforeFood ? 'BF' : 'AF'})`);
+        return parts.length > 0 ? parts.join(", ") : "";
+    };
+
+    const searchPatient = async (e, overrideId) => {
+        if (e) e.preventDefault();
+        const idToSearch = overrideId || patientId;
+
+        if (!idToSearch || !idToSearch.trim()) return;
+
+        // Ensure state is synced if we used an override (e.g. from suggestion click)
+        if (idToSearch !== patientId) setPatientId(idToSearch);
+
         setLoading(true);
         setError("");
         setPrescriptions([]);
@@ -67,7 +108,7 @@ export default function PharmacyPortal() {
         setBillingItems([]);
 
         try {
-            const res = await api.get(`/pharmacy/prescriptions?patientId=${patientId}`);
+            const res = await api.get(`/pharmacy/prescriptions?patientId=${idToSearch}`);
             setPrescriptions(res.data);
             if (res.data.length === 0) setError("No prescriptions found regarding this ID.");
         } catch (err) {
@@ -201,18 +242,60 @@ export default function PharmacyPortal() {
                     {/* Left Panel: Patient Search & Prescriptions */}
                     <div className="flex flex-col gap-2 overflow-hidden">
                         <Section title="Search Patient">
-                            <form onSubmit={searchPatient} className="flex gap-2">
-                                <input
-                                    className="flex-1 rounded border border-white/10 bg-black/50 px-2 py-1 text-sm text-slate-200"
-                                    placeholder="Enter PID"
-                                    value={patientId}
-                                    onChange={e => setPatientId(e.target.value)}
-                                />
-                                <button disabled={loading} className="rounded bg-amber-600 px-4 py-1 text-xs font-semibold text-black hover:bg-amber-500">
-                                    {loading ? "..." : "Search"}
-                                </button>
-                            </form>
-                            {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+                            <div className="relative">
+                                <form onSubmit={(e) => searchPatient(e, patientId || patientQuery)} className="flex gap-2">
+                                    <div className="flex-1 relative z-50">
+                                        <input
+                                            className="w-full rounded border border-white/10 bg-black/50 px-2 py-1 text-sm text-slate-200 focus:outline-none focus:border-amber-500"
+                                            placeholder="Enter Name or PID"
+                                            value={patientQuery}
+                                            onChange={e => {
+                                                setPatientQuery(e.target.value);
+                                                if (!e.target.value) setPatientId("");
+                                            }}
+                                            onFocus={() => {
+                                                if (patientQuery) setShowPatientSuggestions(true);
+                                            }}
+                                            onBlur={() => setTimeout(() => setShowPatientSuggestions(false), 200)}
+                                            autoComplete="off"
+                                        />
+                                        {showPatientSuggestions && patientSuggestions.length > 0 && (
+                                            <div className="absolute z-50 top-full left-0 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-white/10 bg-black/95 backdrop-blur-xl shadow-2xl text-xs ring-1 ring-white/10">
+                                                {patientSuggestions.map(p => (
+                                                    <div
+                                                        key={p._id}
+                                                        className="cursor-pointer border-b border-white/5 p-2.5 transition-colors hover:bg-amber-500/20 first:rounded-t-lg last:rounded-b-lg last:border-0"
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault(); // Prevent input blur
+                                                            setPatientId(p.patientId);
+                                                            setPatientQuery(`${p.name} (${p.patientId})`);
+                                                            setShowPatientSuggestions(false);
+                                                            // Trigger search immediately
+                                                            searchPatient(null, p.patientId);
+                                                        }}
+                                                    >
+                                                        <div className="font-semibold text-slate-100">{p.name}</div>
+                                                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                                            ID: <span className="text-amber-400">{p.patientId}</span> • {p.age}y • {p.gender}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        disabled={loading}
+                                        className="rounded bg-amber-600 px-4 py-1 text-xs font-semibold text-black hover:bg-amber-500 transition-colors disabled:opacity-50"
+                                    >
+                                        {loading ? "..." : "Search"}
+                                    </button>
+                                </form>
+                            </div>
+                            {error && <p className="mt-2 text-xs text-red-400 flex items-center gap-1 bg-red-900/20 p-2 rounded border border-red-900/30">
+                                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                {error}
+                            </p>}
                         </Section>
 
                         {prescriptions.length > 0 ? (
@@ -236,8 +319,18 @@ export default function PharmacyPortal() {
                                                 {p.status === 'dispensed' && <span className="rounded-full bg-blue-900/30 px-1.5 py-0.5 text-blue-400">Dispensed</span>}
                                             </div>
                                             <div className="mt-1 text-xs font-medium text-slate-300">Items:</div>
-                                            <ul className="ml-3 list-disc text-[10px] text-slate-500">
-                                                {p.items.map(it => <li key={it.name}>{it.name} ({it.dosage})</li>)}
+                                            <ul className="ml-2 mt-2 space-y-2 text-[10px] text-slate-500">
+                                                {p.items.map(it => (
+                                                    <li key={it.name} className="flex flex-col border-l-2 border-white/10 pl-2">
+                                                        <div className="flex justify-between">
+                                                            <span className="font-semibold text-slate-300">{it.name} <span className="font-normal text-slate-500">({it.dosage})</span></span>
+                                                            <span className="text-amber-500/80">{it.durationDays} Days</span>
+                                                        </div>
+                                                        <div className="text-[9px] text-slate-400">
+                                                            {formatTiming(it.timing)}
+                                                        </div>
+                                                    </li>
+                                                ))}
                                             </ul>
                                         </div>
                                     ))}

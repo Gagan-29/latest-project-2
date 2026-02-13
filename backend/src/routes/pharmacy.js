@@ -49,6 +49,34 @@ router.delete("/inventory/:id", async (req, res, next) => {
 
 // --- Prescription Fulfillment ---
 
+// Search Patients by Name or ID
+router.get("/patients/search", async (req, res, next) => {
+    try {
+        const { q } = req.query;
+        if (!q) return res.json([]);
+
+        // Search by name (case insensitive) or patientId
+        const patients = await Patient.find({
+            $or: [
+                { "demographics.name": { $regex: q, $options: "i" } },
+                { patientId: { $regex: q, $options: "i" } }
+            ]
+        })
+            .select("patientId demographics.name demographics.age demographics.gender")
+            .limit(10);
+
+        res.json(patients.map(p => ({
+            _id: p._id,
+            patientId: p.patientId,
+            name: p.demographics?.name,
+            age: p.demographics?.age,
+            gender: p.demographics?.gender
+        })));
+    } catch (err) {
+        next(err);
+    }
+});
+
 // Search Prescriptions by Patient ID (e.g., PID-123456)
 router.get("/prescriptions", async (req, res, next) => {
     try {

@@ -33,3 +33,46 @@ Checking Day 0: Thursday (Thu Jan 22 2026)
     Found 8 slots.
       Slot: 2:30:00 pm - Future: true
       AVAILABLE! Booking.
+
+[2026-02-01T09:34:16.389Z] Auto-book req for: Cardiology
+Found 1 doctors.
+Checking Day 0: Sunday (Sun Feb 01 2026)
+  Doctor: Dr. Arun Mehta (Dept: Cardiology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: false
+      Slot: 3:00:00 pm - Future: false
+      Slot: 3:30:00 pm - Future: true
+      AVAILABLE! Booking.
+
+[2026-02-02T02:21:42.703Z] Auto-book req for: Neurology
+Found 1 doctors.
+Checking Day 0: Monday (Mon Feb 02 2026)
+  Doctor: Dr. Sneha Rao (Dept: Neurology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: true
+      AVAILABLE! Booking.
+
+[2026-02-02T02:23:39.119Z] Auto-book req for: Neurology
+Found 1 doctors.
+Checking Day 0: Monday (Mon Feb 02 2026)
+  Doctor: Dr. Sneha Rao (Dept: Neurology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: true
+      Slot: 3:00:00 pm - Future: true
+      AVAILABLE! Booking.
+
+[2026-02-02T02:25:29.393Z] Auto-book req for: Gastroenterology
+Found 1 doctors.
+Checking Day 0: Monday (Mon Feb 02 2026)
+  Doctor: Dr. Rohan Iyer (Dept: Gastroenterology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: true
+      AVAILABLE! Booking.
+
+[2026-02-02T04:19:13.252Z] Auto-book req for: Gastroenterology
+Found 1 doctors.
+Checking Day 0: Monday (Mon Feb 02 2026)
+  Doctor: Dr. Rohan Iyer (Dept: Gastroenterology)
+    Found 8 slots.
+      Slot: 2:30:00 pm - Future: true
+      AVAILABLE! Booking.

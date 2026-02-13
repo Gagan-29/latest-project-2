@@ -173,7 +173,7 @@ export default function PatientPortal() {
                   }}
                 >
                   {[...new Set(doctors.map((d) => d.department || "General"))].map((dept) => (
-                    <option key={dept} value={dept}>
+                    <option key={dept} value={dept} className="bg-black text-slate-200">
                       {dept || "General"}
                     </option>
                   ))}
@@ -186,11 +186,11 @@ export default function PatientPortal() {
                   value={doctorId}
                   onChange={(e) => setDoctorId(e.target.value)}
                 >
-                  <option value="">Select doctor</option>
+                  <option value="" className="bg-black text-slate-200">Select doctor</option>
                   {doctors
                     .filter((d) => (department ? d.department === department : true))
                     .map((d) => (
-                      <option key={d._id} value={d._id}>
+                      <option key={d._id} value={d._id} className="bg-black text-slate-200">
                         {d.name} — {d.department || "General"}
                       </option>
                     ))}
@@ -203,6 +203,7 @@ export default function PatientPortal() {
                   className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
                   value={slotStart}
                   onChange={(e) => setSlotStart(e.target.value)}
+                  style={{ colorScheme: "dark" }}
                 />
               </div>
               <div className="grid gap-2">
@@ -212,6 +213,7 @@ export default function PatientPortal() {
                   className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
                   value={slotEnd}
                   onChange={(e) => setSlotEnd(e.target.value)}
+                  style={{ colorScheme: "dark" }}
                 />
               </div>
             </div>

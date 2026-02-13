@@ -43,7 +43,16 @@ router.get("/requests", allowRoles("lab", "doctor"), async (req, res, next) => {
       .populate("doctorId", "name department")
       .sort({ createdAt: -1 })
       .lean();
-    res.json(items);
+
+    const requestIds = items.map(i => i._id);
+    const reports = await LabReport.find({ labRequestId: { $in: requestIds } }).lean();
+
+    const itemsWithReports = items.map(item => {
+      const report = reports.find(r => r.labRequestId.toString() === item._id.toString());
+      return { ...item, report };
+    });
+
+    res.json(itemsWithReports);
   } catch (err) {
     next(err);
   }

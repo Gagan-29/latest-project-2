@@ -15,7 +15,7 @@ const labRequestSchema = new mongoose.Schema(
     doctorId: { type: mongoose.Schema.Types.ObjectId, ref: "Doctor", required: true },
     patientId: { type: mongoose.Schema.Types.ObjectId, ref: "Patient", required: true },
     tests: [testSchema],
-    status: { type: String, enum: ["requested", "in_progress", "uploaded"], default: "requested" },
+    status: { type: String, enum: ["requested", "in_progress", "uploaded", "completed"], default: "requested" },
     notes: String,
   },
   { timestamps: true }

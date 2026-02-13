@@ -129,24 +129,44 @@ export default function LabPortal() {
                     </td>
                     <td className="py-2">
                       <div className="flex flex-wrap gap-2">
-                        <button
-                          onClick={() => updateStatus(r._id, "in_progress")}
-                          className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-black hover:bg-amber-500"
-                        >
-                          In progress
-                        </button>
-                        <button
-                          onClick={() => updateStatus(r._id, "uploaded")}
-                          className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-black hover:bg-emerald-500"
-                        >
-                          Uploaded
-                        </button>
-                        <button
-                          onClick={() => updateStatus(r._id, "completed")}
-                          className="rounded-md bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-500"
-                        >
-                          Complete
-                        </button>
+                        {r.status !== "completed" ? (
+                          <>
+                            <button
+                              onClick={() => updateStatus(r._id, "in_progress")}
+                              className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-black hover:bg-amber-500"
+                            >
+                              In progress
+                            </button>
+                            <button
+                              onClick={() => updateStatus(r._id, "uploaded")}
+                              className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-black hover:bg-emerald-500"
+                            >
+                              Uploaded
+                            </button>
+                            <button
+                              onClick={() => updateStatus(r._id, "completed")}
+                              className="rounded-md bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-500"
+                            >
+                              Complete
+                            </button>
+                          </>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-green-400 font-semibold border border-green-900/50 bg-green-900/20 px-2 py-1 rounded">
+                              Report Ready
+                            </span>
+                            {r.report && (
+                              <a
+                                href={r.report.fileUrl?.startsWith("http") ? r.report.fileUrl : `http://localhost:4000${r.report.fileUrl}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rounded bg-white/10 px-3 py-1 text-xs font-semibold text-slate-200 hover:bg-white/20 border border-white/20"
+                              >
+                                View Report
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -180,9 +200,9 @@ export default function LabPortal() {
                   }}
                   defaultValue=""
                 >
-                  <option value="">Select request</option>
+                  <option value="" className="bg-black text-slate-200">Select request</option>
                   {requests.map((r) => (
-                    <option key={r._id} value={r._id}>
+                    <option key={r._id} value={r._id} className="bg-black text-slate-200">
                       {r.patientId?.demographics?.name || "Patient"} —{" "}
                       {r.doctorId?.name || "Doctor"} ({r.status})
                     </option>

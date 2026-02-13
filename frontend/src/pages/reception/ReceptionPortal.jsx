@@ -213,17 +213,17 @@ export default function ReceptionPortal() {
                 <div className="w-1/2">
                   <label className="text-xs font-medium text-slate-400">Room Type</label>
                   <select
-                    className="w-full rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition-all placeholder-slate-400"
                     value={selectedType}
                     onChange={(e) => {
                       setSelectedType(e.target.value);
                       setSelectedRoomNumber("");
                     }}
                   >
-                    <option value="general">General Ward</option>
-                    <option value="twin">Twin Sharing</option>
-                    <option value="triple">Triple Sharing</option>
-                    <option value="single">Single Room</option>
+                    <option className="bg-black text-slate-200" value="general">General Ward</option>
+                    <option className="bg-black text-slate-200" value="twin">Twin Sharing</option>
+                    <option className="bg-black text-slate-200" value="triple">Triple Sharing</option>
+                    <option className="bg-black text-slate-200" value="single">Single Room</option>
                   </select>
                 </div>
                 <div className="flex w-1/2 items-end pb-2">

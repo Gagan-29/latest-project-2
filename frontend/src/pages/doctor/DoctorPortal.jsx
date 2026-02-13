@@ -117,6 +117,7 @@ export default function DoctorPortal() {
           night: { enabled: true, beforeFood: false },
         }
       }]);
+      alert("Consultation created successfully!");
       await load();
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to create consultation");
@@ -199,16 +200,16 @@ export default function DoctorPortal() {
             <div className="grid gap-2">
               <label className="text-sm font-medium text-slate-300">Select appointment (auto-fills forms)</label>
               <select
-                className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2"
+                className="rounded-lg border border-slate-700 bg-black/50 text-slate-200 px-3 py-2 outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all font-mono text-xs md:text-sm"
                 value={selectedAppointmentId}
                 onChange={(e) => selectAppointment(e.target.value)}
               >
-                <option value="">Select...</option>
+                <option className="bg-black text-slate-300" value="">Select...</option>
                 {appointments
                   .slice()
                   .sort((a, b) => new Date(a?.slot?.start || 0) - new Date(b?.slot?.start || 0))
                   .map((a) => (
-                    <option key={a._id} value={a._id}>
+                    <option className="bg-black text-slate-300" key={a._id} value={a._id}>
                       {a.patientId?.demographics?.name || "Patient"} —{" "}
                       {a.slot?.start ? new Date(a.slot.start).toLocaleString() : "-"} ({a.status})
                     </option>
@@ -257,27 +258,31 @@ export default function DoctorPortal() {
                                 >
                                   Use
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => updateStatus(a._id, "approved")}
-                                  className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white"
-                                >
-                                  Approve
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => updateStatus(a._id, "cancelled")}
-                                  className="rounded-md bg-slate-800 px-3 py-1 text-xs font-semibold text-white"
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => updateStatus(a._id, "completed")}
-                                  className="rounded-md bg-amber-500 px-3 py-1 text-xs font-semibold text-black"
-                                >
-                                  Complete
-                                </button>
+                                {a.status !== "completed" && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateStatus(a._id, "approved")}
+                                      className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white"
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateStatus(a._id, "cancelled")}
+                                      className="rounded-md bg-slate-800 px-3 py-1 text-xs font-semibold text-white"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateStatus(a._id, "completed")}
+                                      className="rounded-md bg-amber-500 px-3 py-1 text-xs font-semibold text-black"
+                                    >
+                                      Complete
+                                    </button>
+                                  </>
+                                )}
                               </div>
                             </td>
                           </tr>

@@ -27,11 +27,7 @@ router.post("/register", async (req, res, next) => {
     if (role === "patient") {
       // We do not check mobile uniqueness anymore
       if (demographics?.name) {
-        username = demographics.name;
-        const existingName = await User.findOne({ username, role: "patient" });
-        if (existingName) {
-          return res.status(400).json({ message: "This Name is already used. Please add a suffix (e.g. Jr) to distinguish." });
-        }
+        username = demographics.name.trim();
       }
     } else {
       // For other roles, mobile might still be checked if we wanted, or just rely on email.
@@ -52,6 +48,8 @@ router.post("/register", async (req, res, next) => {
       profileRef: null
     });
 
+    let finalName = "User";
+
     if (role === "patient") {
       // Generate unique ID
       const uniqueId = "PID-" + Math.floor(100000 + Math.random() * 900000);
@@ -61,6 +59,7 @@ router.post("/register", async (req, res, next) => {
         patientId: uniqueId
       });
       await User.findByIdAndUpdate(user._id, { profileRef: patient._id });
+      finalName = patient.demographics?.name;
     } else if (role === "doctor") {
       const doctor = await Doctor.create({
         userId: user._id,
@@ -69,11 +68,17 @@ router.post("/register", async (req, res, next) => {
         specialties: doctorProfile?.specialties || [],
       });
       await User.findByIdAndUpdate(user._id, { profileRef: doctor._id });
+      finalName = doctor.name;
     }
 
     const token = signToken(user._id, role);
     const updated = await User.findById(user._id).lean();
-    res.status(201).json({ token, role, profileId: updated?.profileRef?.toString() || null });
+    res.status(201).json({
+      token,
+      role,
+      profileId: updated?.profileRef?.toString() || null,
+      name: finalName || "User"
+    });
   } catch (err) {
     next(err);
   }

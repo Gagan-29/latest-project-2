@@ -1,0 +1,79 @@
+import os
+import json
+from groq import Groq
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
+
+# Initialize Groq client
+client = Groq(
+    api_key=os.environ.get("GROQ_API_KEY"),
+)
+
+def triage_symptoms(symptoms_text):
+    """
+    Sends symptoms to Groq (Llama 3) and returns a JSON object.
+    """
+    
+    # We use Llama 3 70B for high accuracy, or you can use "llama3-8b-8192" for speed
+    model = "llama-3.3-70b-versatile" 
+    
+    system_prompt = """
+    You are a medical triage AI. Your output must be strictly valid JSON.
+    
+    Task:
+    1. Analyze the symptoms.
+    2. Classify severity as "Critical" or "Non-Critical".
+    3. Identify the correct medical department.
+    
+    JSON Schema:
+    {
+      "severity": "Critical",
+      "department": "Cardiology",
+      "reasoning": "Brief explanation"
+    }
+    """
+
+    try:
+        chat_completion = client.chat.completions.create(
+            messages=[
+                {
+                    "role": "system",
+                    "content": system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": f"Symptoms: {symptoms_text}"
+                }
+            ],
+            model=model,
+            
+            # This forces the model to output valid JSON
+            response_format={"type": "json_object"}, 
+            
+            temperature=0, # Keep it deterministic/factual
+        )
+
+        # Get the response content
+        result_text = chat_completion.choices[0].message.content
+        
+        # Parse text into a Python Dictionary
+        return json.loads(result_text)
+
+    except Exception as e:
+        return {"error": str(e)}
+
+# --- TESTING ---
+if __name__ == "__main__":
+    print("--- Test 1: Critical Case ---")
+    symptoms_1 = "fever and common cold."
+    print(f"Input: {symptoms_1}")
+    result_1 = triage_symptoms(symptoms_1)
+    print(json.dumps(result_1, indent=2))
+
+    print("\n--- Test 2: Dermatology Case ---")
+    symptoms_2 = "blood in vomit."
+    print(f"Input: {symptoms_2}")
+    result_2 = triage_symptoms(symptoms_2)
+    print(json.dumps(result_2, indent=2))

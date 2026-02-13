@@ -10,7 +10,7 @@ export const triageSymptoms = async (symptoms) => {
     { re: /\b(fainting|unconscious|not responding)\b/i, score: 6, dept: "General" },
     { re: /\b(seizure|convulsion)\b/i, score: 6, dept: "Neurology" },
     { re: /\b(stroke|face droop|slurred speech|one[- ]sided weakness|sudden weakness)\b/i, score: 7, dept: "Neurology" },
-    { re: /\b(heavy bleeding|bleeding a lot|vomiting blood|blood in vomit|black stool)\b/i, score: 7, dept: "General" },
+    { re: /\b(heavy bleeding|bleeding a lot|vomiting blood|blood in vomit|black stool)\b/i, score: 7, dept: "Gastroenterology" },
     { re: /\b(severe|worst|intense|crushing)\b/i, score: 2 },
     { re: /\b(high fever|fever)\b/i, score: 1, dept: "General" },
     { re: /\b(cough|cold|sore throat)\b/i, score: 1, dept: "General" },
